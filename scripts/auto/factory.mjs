@@ -88,7 +88,7 @@ for (const l of sc.lines) l.hi = (l.hi || []).filter((h) => h && l.vo.includes(h
 // 3) رقم الفيديو + الفولدر
 const used = [...fs.readdirSync(path.join(ROOT, 'videos')), ...fs.readdirSync(path.join(ROOT, 'queue'))].map((x) => parseInt(x, 10)).filter(Number.isFinite);
 const num = String(Math.max(1, ...used) + 1).padStart(2, '0');
-const slug = (story.slug || 'news').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'news';
+const slug = (story.slug || 'news').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/g, '').slice(0, 30).replace(/-+$/, '') || 'news';
 const id = `${num}-${slug}`; const dir = path.join(ROOT, 'videos', id); fs.mkdirSync(path.join(dir, 'final'), { recursive: true });
 Object.assign(cur, { topic: story.topic, id }); log(`🎬 ${id}: ${story.topic}`); globalThis.__vid = id;
 writeJson(path.join(dir, 'story.json'), { ...story, hooks: hk.all, scriptReview: rv.issues || [] });
