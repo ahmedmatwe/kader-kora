@@ -6,7 +6,14 @@ async function gql(key, query, variables = {}) {
   const r = await fetch('https://api.buffer.com', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ query, variables }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || j.errors?.length) throw new Error(`Buffer: ${j.errors?.[0]?.message ?? `HTTP ${r.status}`}`); return j.data;
 }
+// كاش للقناة: كان كل نشر بيسأل Buffer عن كل القنوات (2+ طلبات) → «Too many requests» وتيك توك وقف من 1 ديسمبر
+import fs from 'node:fs';
+const CACHE = new URL('../data/buffer-channel.json', import.meta.url);
 export async function tiktokChannel(key = process.env.BUFFER_API_KEY) {
+  try { const c = JSON.parse(fs.readFileSync(CACHE, 'utf8')); if (c.id && NAME.test(c.name)) return c; } catch {}
+  const ch = await tiktokChannelLive(key); try { fs.writeFileSync(CACHE, JSON.stringify(ch)); } catch {} return ch;
+}
+async function tiktokChannelLive(key) {
   const { account } = await gql(key, 'query { account { organizations { id name } } }');
   const seen = [];
   for (const o of account.organizations) {

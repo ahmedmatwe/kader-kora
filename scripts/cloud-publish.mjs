@@ -7,7 +7,7 @@ import * as meta from './meta.mjs';
 import { scheduleTikTok, findIntruders } from './buffer.mjs';
 import { alreadyOut, persist, sameNews } from './guard.mjs';
 import { tell as tellOwner } from './auto/notify.mjs';
-const qdir = path.join(ROOT, 'queue'); let changed = false;
+const qdir = path.join(ROOT, 'queue'); let changed = false; let bufferBlocked = false;
 // استضافة عامة لفيديو إنستجرام (ريبو ahmedmatwe/kader-kora-media) — محتاج MEDIA_TOKEN؛ من غيره بيرجع للرفع المباشر
 const MEDIA = 'ahmedmatwe/kader-kora-media';
 function hostMedia(id, file) {
@@ -36,6 +36,10 @@ for (const f of fs.existsSync(qdir) ? fs.readdirSync(qdir).filter((x) => x.endsW
       job.status = 'retry';
     }
     if (job.status && job.status !== 'pending' && job.status !== 'retry') continue;
+    if (plat === 'tiktok') { // Buffer: ما نخبطش عليه وهو حاظرنا، والخبر اللي عدّى عليه 12 ساعة ما بينزلش (قديم)
+      if (Date.now() - new Date(t.createdAt) > 12 * 3600e3) { Object.assign(job, { status: 'cancelled', why: 'قديم — عدّى 12 ساعة' }); changed = true; continue; }
+      if (bufferBlocked || (job.notBefore && new Date(job.notBefore) > new Date())) { console.log(`⏳ ${t.id}/tiktok: مستني Buffer يفك الحد`); continue; }
+    }
     const connected = plat === 'youtube' || (plat === 'tiktok' && process.env.BUFFER_API_KEY) || ((plat === 'facebook' || plat === 'instagram') && process.env.META_PAGE_TOKEN);
     if (!connected) { console.log(`… ${t.id}/${plat}: المنصة لسه مش متربطة على السحابة`); continue; }
     // فيس وإنستا مالهمش جدولة في الـAPI بتاعنا → بننشر لما الميعاد ييجي (المهمة بتصحى كل نص ساعة)
@@ -61,7 +65,11 @@ for (const f of fs.existsSync(qdir) ? fs.readdirSync(qdir).filter((x) => x.endsW
         Object.assign(job, { status: 'published', id: r.id, url: r.url, doneAt: new Date().toISOString() });
         addPost({ platform: plat, video: t.id, id: r.id, url: r.url, publishAt: new Date().toISOString(), title: pack.youtube.title, status: 'published' });
         console.log(`✓ ${t.id}/${plat}: اتنشر ${r.url}`);
-      } catch (e) { job.tries = (job.tries || 0) + 1; job.status = job.tries >= 3 ? 'failed' : 'retry'; job.error = String(e.message).slice(-400); console.error(`✗ ${t.id}/${plat}:`, job.error); }
+      } catch (e) {
+        const limited = plat === 'tiktok' && /too many requests|rate.?limit|\b429\b/i.test(e.message);
+        if (limited) { bufferBlocked = true; Object.assign(job, { status: 'retry', notBefore: new Date(Date.now() + 45 * 60e3).toISOString(), error: 'Buffer حاظر مؤقتًا — هنحاول بعد 45 دقيقة' }); } // الحد مش غلطة في الفيديو: ما يتحسبش محاولة
+        else { job.tries = (job.tries || 0) + 1; job.status = job.tries >= 3 ? 'failed' : 'retry'; job.error = String(e.message).slice(-400); }
+        console.error(`✗ ${t.id}/${plat}:`, job.error); }
       changed = true; writeJson(p, t); persist(`نشر: ${t.id}/${plat}`); continue;
     }
     try {
@@ -76,7 +84,9 @@ for (const f of fs.existsSync(qdir) ? fs.readdirSync(qdir).filter((x) => x.endsW
   writeJson(p, t);
 }
 // 🔒 حارس قناة تيك توك: بيبلّغ صاحب القناة لو فيه بوست غريب (من قناة تانية في نفس حساب Buffer) على كادر كورة — مرة واحدة لكل بوست
-if (process.env.BUFFER_API_KEY) try {
+const lastSweep = readJson(path.join(ROOT, 'data/intruders-at.json'), { at: 0 }).at;
+if (process.env.BUFFER_API_KEY && !bufferBlocked && Date.now() - lastSweep > 3 * 3600e3) try { // كل 3 ساعات بس (طلبات Buffer محدودة)
+  writeJson(path.join(ROOT, 'data/intruders-at.json'), { at: Date.now() });
   const ours = fs.readdirSync(qdir).filter((x) => x.endsWith('.json')).map((x) => readJson(path.join(ROOT, 'videos', x.replace(/\.json$/, ''), 'publish.json'), null)?.tiktok?.caption).filter(Boolean);
   const seenF = path.join(ROOT, 'data/intruders.json'); const seen = readJson(seenF, []);
   const fresh = (await findIntruders(ours)).filter((p) => !seen.includes(p.id));
