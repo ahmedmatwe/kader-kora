@@ -2,6 +2,7 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile, useVideoConfig, interpolate, useCurrentFrame } from 'remotion';
 import { FontFace, FPS, BgPhoto } from './templates/brand';
+import { Instant } from './templates/brand';
 import { TrendBar, Watermark, Captions, SourceStrip, type Caption } from './templates/parts';
 import * as S from './templates/scenes';
 
@@ -14,9 +15,9 @@ const MAP: Record<string, React.FC<any>> = {
   quote: S.QuoteScene, stat: S.StatScene, list: S.ListScene, headline: S.HeadlineScene, card: S.CardScene,
 };
 
-const Fade: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
+const Fade: React.FC<{ frames: number; first?: boolean; children: React.ReactNode }> = ({ frames, first, children }) => {
   const f = useCurrentFrame();
-  const o = interpolate(f, [0, 5, frames - 4, frames], [0, 1, 1, 0.6], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const o = interpolate(f, [0, 5, frames - 4, frames], [first ? 1 : 0, 1, 1, 0.6], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return <AbsoluteFill style={{ opacity: o }}>{children}</AbsoluteFill>;
 };
 
@@ -33,7 +34,7 @@ export const NewsShort: React.FC<Plan> = (plan) => {
         const frames = Math.max(1, Math.round(sc.end * fps) - from);
         return (
           <Sequence key={i} from={from} durationInFrames={frames}><AbsoluteFill style={{ transform: `translateY(${SHIFT}px)` }}>
-            <BgPhoto.Provider value={sc.type !== 'photo' && typeof sc.bg === 'string' ? { src: sc.bg as string, focusX: sc.bgFocusX as number | undefined, credit: sc.bgCredit as string | undefined, video: !!sc.bgVideo } : null}><Fade frames={frames}><Comp {...sc} frames={frames} /></Fade></BgPhoto.Provider>
+            <BgPhoto.Provider value={sc.type !== 'photo' && typeof sc.bg === 'string' ? { src: sc.bg as string, focusX: sc.bgFocusX as number | undefined, credit: sc.bgCredit as string | undefined, video: !!sc.bgVideo } : null}><Fade frames={frames} first={i === 0}><Instant.Provider value={i === 0}><Comp {...sc} frames={frames} /></Instant.Provider></Fade></BgPhoto.Provider>
           </AbsoluteFill></Sequence>
         );
       })}

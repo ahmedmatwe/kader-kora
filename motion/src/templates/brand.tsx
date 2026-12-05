@@ -35,9 +35,13 @@ export const Num: React.FC<{ children: React.ReactNode; style?: React.CSSPropert
 );
 
 /** دخول ناعم (spring) يبدأ بعد delay فريم */
+// أول مشهد (الهوك): كل حاجة ظاهرة كاملة من أول فريم — اللي بيقلّب ما بيستناش الأنيميشن (نسبة المشاهدة نزلت لـ39%)
+export const Instant = React.createContext(false);
 export function useIn(delay = 0, damping = 14) {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const instant = React.useContext(Instant);
+  if (instant) return 1;
   return spring({ frame: f - delay, fps, config: { damping, mass: 0.7 } });
 }
 export function useOut(sceneFrames: number, len = 8) {

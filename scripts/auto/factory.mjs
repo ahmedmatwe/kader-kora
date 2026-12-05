@@ -12,6 +12,7 @@ import { makeTitles } from './titles.mjs';
 import { tell, sendVideo, live } from './notify.mjs';
 import { denialCheck } from './watch.mjs';
 import { sameNews } from '../guard.mjs';
+import { learn } from './learn.mjs';
 const DRY = process.argv.includes('--dry');
 const FF = fs.existsSync('/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg') ? '/opt/homebrew/opt/ffmpeg-full/bin/' : '';
 const LOGF = path.join(ROOT, 'data/factory.json'); const flog = readJson(LOGF, { runs: [] });
@@ -53,7 +54,8 @@ const idleMin = lastQ ? Math.round((Date.now() - new Date(lastQ.at)) / 60000) : 
 const denied = readJson(path.join(ROOT, 'data/watch.json'), { items: {} }); // الأخبار اللي اتنفت ما تتعملش تاني
 for (const [vid, w] of Object.entries(denied.items || {})) if (w.state === 'denied') { const tp = topics.find((x) => x.id === vid); if (tp) recent.push(tp.topic, w.summary || ''); }
 if (DENIAL) log(`🚨 فيديو نفي/تصحيح لخبر ${DENIAL.corrects}: ${DENIAL.story.denial.summary}`);
-const story = DENIAL ? DENIAL.story : await pickStory({ recent, log, request: req?.text, idleMin });
+const learned = DENIAL ? null : await learn({ log }).catch((e) => (log(`⚠️ التعلّم من الأرقام: ${e.message}`), null)); // 📈 الجمهور بيتفرج على إيه
+const story = DENIAL ? DENIAL.story : await pickStory({ recent, log, request: req?.text, idleMin, learned });
 if (req && !DENIAL) { req.status = story ? 'done' : 'not-found'; req.at2 = new Date().toISOString(); writeJson(path.join(ROOT, 'data/requests.json'), requests); if (!story) await tell(`🔎 الموضوع اللي طلبته «${req.text}» ما لقيتهوش في جريدتين كبار — مش هعمله عشان المصداقية.`); }
 if (!story) await done('no-story');
 // 🛡️ فريق متابعة النفي قبل ما نبدأ: الحقيقة دي اتصححت/اتنفت رسميًا؟ (درس صلاح 70/68: فيفا كان صحح قبلها بيوم)

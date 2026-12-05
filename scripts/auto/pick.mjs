@@ -1,6 +1,7 @@
 // فريق التريند + فريق التحقيق: بيلاقي أقوى قصة كورة مصرية النهارده، ومش بيعدّيها إلا لو فيه جريدتين كبار على الأقل.
 // لو مفيش تريند قوي: بيدوّر في Google Trends مصر (الناس بتبحث عن إيه) ويختار اللي ليه علاقة بالكورة/الرياضة.
 import { search, article, FOOTBALL_QUERIES, paperOf } from './news.mjs';
+import { learnText, CATS } from './learn.mjs';
 import { json } from './ai.mjs';
 
 /** أكتر حاجات الناس بتبحث عنها في مصر دلوقتي (Google Trends RSS) */
@@ -17,7 +18,7 @@ export async function googleTrends() {
 const POLICY = `سياسة القناة: كورة/رياضة مصرية بالأساس، والعالمي بس لو يهم مصر (لاعب مصري، منتخب، أندية مصرية، بطولة مصر فيها).
 ممنوع: شائعات من غير مصدرين، وفيات/حوادث/جرائم/أمراض لاعبين، سياسة أو دين، تشهير أو اتهام لحد، حياة شخصية، مراهنات.`;
 
-export async function pickStory({ recent = [], log = console.log, request = '', idleMin = 0 } = {}) {
+export async function pickStory({ recent = [], log = console.log, request = '', idleMin = 0, learned = null } = {}) {
   // 1) أخبار الجرايد الكبيرة آخر 24 ساعة (ولو صاحب القناة طالب موضوع، بندوّر عليه هو الأول)
   const hits = []; const seen = new Set();
   if (request) { for (const h of await search(request, 4)) if (!seen.has(h.url)) { seen.add(h.url); hits.push({ ...h, searched: request }); } log(`📝 طلب صاحب القناة: «${request}» — ${hits.length} خبر`); }
@@ -38,13 +39,16 @@ ${list}
 - القصة لازم تكون مذكورة في جريدتين مختلفتين على الأقل (رقم العناوين من جرايد مختلفة).
 ${request ? `- صاحب القناة طالب الموضوع ده بالاسم: «${request}» — اختار القصص اللي عنه بس.\n` : ''}- إحنا قناة تريند: الأولوية القصوى للقصص المرتبطة بحاجة «الناس بتبحث» عنها، وبعدها القصص اللي كل الجرايد بتكتب عنها (3 جرايد أو أكتر). أي خبر عادي مش متداول ما تختارهوش.
 - رتّب حسب: قد إيه الناس مهتمة/بتبحث، جديدة، فيها رقم أو مفارقة أو جدل كروي مشروع.
+- مواضيع كبيرة بس: نجم أو فريق كبير أو المنتخب. الحاجات الصغيرة (جداول، ألعاب تانية، أخبار إدارية) ما بتجيبش مشاهدات.${learnText(learned)}
 - استبعد أي قصة اتعملت قبل كده أو قريبة منها (نفس الحدث أو نفس الرقم أو نفس اللاعب في نفس الموضوع): ${recent.length ? recent.join(' | ') : 'مفيش'}
-رجّع JSON {"stories":[{"topic":"وصف القصة في سطر","slug":"english-slug-2-4-words","ids":[أرقام العناوين],"why":"ليه تريند","type":"news|match-reaction|evergreen","searched":true|false}]}`, { temp: 0.3, fast: true });
+رجّع JSON {"stories":[{"topic":"وصف القصة في سطر","slug":"english-slug-2-4-words","ids":[أرقام العناوين],"why":"ليه تريند","type":"news|match-reaction|evergreen","searched":true|false,"cat":"نوع واحد من: ${CATS.join(' | ')}"}]}`, { temp: 0.3, fast: true });
   const stories = Array.isArray(r) ? r : (r.stories || []);
   // ترتيب التريند في الكود: مرتبطة ببحث الناس > عدد الجرايد اللي كاتبة عنها. أقل من 3 جرايد ومن غير بحث = مش تريند
   // التغطية الحقيقية: كل عنوان في أي جريدة بيتكلم عن نفس القصة (مش بس اللي رئيس التحرير اختاره)
   const trendScore = (st) => { const hs = [...(st.ids || []).map((i) => hits[i]).filter(Boolean), ...hits.filter((h) => overlap(h.title, st.topic) >= 0.35)]; const papers = new Set(hs.map((h) => h.paper)).size; st.papers = papers; return (hs.some((h) => h.searched) ? 10 : 0) + papers * 2; };
-  for (const st of stories) st.trend = trendScore(st);
+  // 📈 درجة الجمهور من الأرقام الحقيقية: النوع اللي بيتشاف أكتر بياخد زيادة، والضعيف بينقص
+  const aud = (st) => { const x = learned?.cats?.[st.cat]; return x && x.n >= 2 ? Math.max(-6, Math.min(6, Math.round((x.score - 1) * 5))) : 0; };
+  for (const st of stories) { st.trend = trendScore(st) + aud(st); st.aud = aud(st); }
   stories.sort((a, b) => b.trend - a.trend);
   // لو بقالنا كتير من غير فيديو، ناخد أقوى خبر متداول في جريدتين (الإنتاج ما يقفش) — غير كده تريند بس
   const minScore = request ? 0 : (idleMin >= 90 ? 4 : 6);
