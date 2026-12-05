@@ -10,7 +10,7 @@ if (posts().some((p) => p.platform === 'youtube' && p.video === pack.id)) { cons
 if (at && new Date(at) - Date.now() < 15 * 60e3) throw new Error('الميعاد لازم يكون بعد ربع ساعة على الأقل (وقت الرفع والمعالجة)');
 const tok = await googleAccess(); const H = (x = {}) => ({ authorization: `Bearer ${tok}`, ...x });
 const size = fs.statSync(file).size;
-const meta = { snippet: { title: y.title, description: y.description, tags: y.tags, categoryId: '17', defaultLanguage: 'ar', defaultAudioLanguage: 'ar' }, status: { privacyStatus: at ? 'private' : 'public', ...(at ? { publishAt: at } : {}), selfDeclaredMadeForKids: false, containsSyntheticMedia: false } };
+const meta = { snippet: { title: y.title, description: y.description, tags: y.tags, categoryId: '17', defaultLanguage: 'ar', defaultAudioLanguage: 'ar' }, status: { privacyStatus: at ? 'private' : 'public', ...(at ? { publishAt: at } : {}), selfDeclaredMadeForKids: false, containsSyntheticMedia: true /* إفصاح: صوت المذيع ذكاء اصطناعي (شرط سياسة يوتيوب، ما بيأثرش على الربح) */ } };
 const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method: 'POST', headers: H({ 'content-type': 'application/json; charset=utf-8', 'x-upload-content-type': 'video/mp4', 'x-upload-content-length': String(size) }), body: JSON.stringify(meta) });
 if (!init.ok) throw new Error(`بداية الرفع فشلت ${init.status}: ${(await init.text()).slice(0, 300)}`);
 const up = await fetch(init.headers.get('location'), { method: 'PUT', headers: H({ 'content-type': 'video/mp4', 'content-length': String(size) }), body: fs.readFileSync(file) });

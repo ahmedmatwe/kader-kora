@@ -77,12 +77,12 @@ for (let a = 0; a < 3; a++) { // سيناريو → مراجعة مستقلة �
   if (rv.dropped) log(`✂️ المراجع شال ${rv.dropped} سطر مالوش سند`);
   sc = { lines: rv.lines.map(({ support, ...l }) => l) };
   const w = sc.lines.map((l) => l.vo).join(' ').split(/\s+/).length;
-  if (rv.hookOk && sc.lines.length >= 5 && w >= 60 && sc.lines.at(-1)?.id === 'outro') break;
-  notes = [...(rv.issues || []), `بعد شيل السطور اللي مالهاش سند فضل ${sc.lines.length} سطر و${w} كلمة — اكتب سطور أكتر من الحقايق المؤكدة F بس`];
+  if (rv.hookOk && sc.lines.length >= 9 && w >= 150 && sc.lines.at(-1)?.id === 'outro') break; // فوق الدقيقة (شرط ربح تيك توك)
+  notes = [...(rv.issues || []), `بعد شيل السطور اللي مالهاش سند فضل ${sc.lines.length} سطر و${w} كلمة — محتاجين 155 لـ 200 كلمة: زوّد السياق من الحقايق المؤكدة F، وسطور «تحليل كادر كورة» (analysis) من غير معلومات جديدة`];
 }
 if (!rv.hookOk) await done('hook-unsupported', { topic: story.topic, issues: rv.issues });
 const nWords = sc.lines.map((l) => l.vo).join(' ').split(/\s+/).length;
-if (sc.lines.length < 5 || nWords < 60 || nWords > 145 || sc.lines.at(-1).id !== 'outro') await done('script-shape', { topic: story.topic, nWords });
+if (sc.lines.length < 5 || nWords < 60 || nWords > 230 || sc.lines.at(-1).id !== 'outro') await done('script-shape', { topic: story.topic, nWords });
 for (const l of sc.lines) l.hi = (l.hi || []).filter((h) => h && l.vo.includes(h));
 
 // 3) رقم الفيديو + الفولدر
@@ -135,7 +135,7 @@ for (let round = 0; ; round++) {
   fs.copyFileSync(path.join(dir, 'build/voice.wav'), path.join(media, 'voice.wav'));
   log(round ? `🎞️ برندر تاني بعد الإصلاح (${round})` : '🎞️ بعمل الرندر (موشن + صور)');
   execFileSync('npx', ['remotion', 'render', 'src/index.ts', 'NewsShort', social, `--props=${path.join(dir, 'build/plan.json')}`, '--codec=h264', '--crf=19', '--audio-bitrate=192k', '--log=error', `--concurrency=${process.env.RENDER_CONCURRENCY || '100%'}`], { cwd: path.join(ROOT, 'motion'), stdio: 'inherit' });
-  log(`🎞️ اترندر: ${plan.duration}ث`);
+  log(`🎞️ اترندر: ${plan.duration}ث${plan.duration < 61 ? ' ⚠️ أقل من دقيقة (تيك توك مش هيحاسب عليه)' : ''}`);
   log('🧐 مراجعة الجودة النهائية');
   qa = await reviewFrames(social, plan, dir);
   if (qa.pass) break;
