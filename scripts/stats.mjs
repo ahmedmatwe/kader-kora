@@ -14,7 +14,8 @@ if (cmd === 'add') {
 const yt = posts().filter((p) => p.platform === 'youtube');
 if (yt.length && secret('youtube')) {
   const tok = await googleAccess(); const H = { authorization: `Bearer ${tok}` };
-  const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=${yt.map((p) => p.id).join(',')}`, { headers: H })).json();
+  const v = { items: [] }; // يوتيوب بياخد 50 id بالكتير في الطلب — كان بيقع بعد أول 50 فيديو ومن ساعتها مفيش أرقام
+  for (let i = 0; i < yt.length; i += 50) { const r = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=${yt.slice(i, i + 50).map((p) => p.id).join(',')}`, { headers: H })).json(); if (r.error) console.log('⚠️ يوتيوب:', r.error.message); v.items.push(...(r.items || [])); }
   const today = new Date().toISOString().slice(0, 10);
   for (const it of v.items || []) {
     const led = yt.find((p) => p.id === it.id); const s = it.statistics; const age = (Date.now() - new Date(led.publishAt)) / 3600e3;
