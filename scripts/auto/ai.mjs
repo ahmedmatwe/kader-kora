@@ -29,7 +29,11 @@ async function call(models, parts, gen) {
 export async function json(prompt, { light = false, temp = 0.5, fast = false } = {}) {
   for (let i = 0; i < 3; i++) {
     const p = await call(light ? LIGHT : WRITE, [{ text: prompt }], { responseMimeType: 'application/json', temperature: temp, ...(fast || light ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}) });
-    try { return JSON.parse(p.map((x) => x.text || '').join('')); } catch {}
+    try {
+      const raw = p.map((x) => x.text || '').join('').trim();
+      const clean = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/, '');
+      return JSON.parse(clean);
+    } catch {}
   }
   throw new Error('Gemini ما رجّعش JSON سليم');
 }
