@@ -41,8 +41,15 @@ export async function json(prompt, { light = false, temp = 0.5, fast = false } =
 export async function vision(prompt, images, { smart = false } = {}) {
   const parts = [{ text: prompt }, ...images.map((f) => ({ inlineData: { mimeType: f.endsWith('.png') ? 'image/png' : 'image/jpeg', data: fs.readFileSync(f).toString('base64') } }))];
   // smart: موديل أقوى بيفكّر (المراجعة النهائية) — الخفيف عدّى كلام راكب على كلام في فيديو 74
-  const p = await call(smart ? WRITE : LIGHT, parts, { responseMimeType: 'application/json', temperature: 0.1, ...(smart ? {} : { thinkingConfig: { thinkingLevel: 'minimal' } }) });
-  return JSON.parse(p.map((x) => x.text || '').join(''));
+  for (let i = 0; i < 3; i++) {
+    const p = await call(smart ? WRITE : LIGHT, parts, { responseMimeType: 'application/json', temperature: 0.1, ...(smart ? {} : { thinkingConfig: { thinkingLevel: 'minimal' } }) });
+    try {
+      const raw = p.map((x) => x.text || '').join('').trim();
+      const clean = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/, '');
+      return JSON.parse(clean);
+    } catch {}
+  }
+  throw new Error('Gemini vision ما رجّعش JSON سليم');
 }
 /** تفريغ صوت (مراجعة إن الصوت قال النص بالظبط) */
 export async function transcribe(wav) {
